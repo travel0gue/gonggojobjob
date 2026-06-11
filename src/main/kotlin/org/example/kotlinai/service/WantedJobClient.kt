@@ -2,6 +2,8 @@ package org.example.kotlinai.service
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.fasterxml.jackson.annotation.JsonSetter
+import com.fasterxml.jackson.annotation.Nulls
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import org.example.kotlinai.dto.response.ExternalJobDto
@@ -65,6 +67,10 @@ class WantedJobClient(
         do {
             val responseBody = fetchPage(offset, tagTypeId)
             val response = objectMapper.readValue<WantedResponse>(responseBody)
+
+            if (response.data.isEmpty() && response.links.next != null) {
+                log.warn("[원티드] 카테고리 {} 페이지 {} — data=null이지만 next 링크 존재, 공고 누락 가능 (offset={})", tagTypeId, page + 1, offset)
+            }
 
             val jobs = response.data.mapNotNull { job -> mapToDto(job) }
                 .filter { seenIds.add(it.sourceId) }
@@ -135,6 +141,7 @@ class WantedJobClient(
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 internal data class WantedResponse(
+    @JsonSetter(nulls = Nulls.AS_EMPTY)
     val data: List<WantedJob> = emptyList(),
     val links: WantedLinks = WantedLinks(),
 )
