@@ -240,7 +240,9 @@ class JobIngestionService(
             return
         }
 
-        for (batch in embeddable.chunked(10)) {
+        val batches = embeddable.chunked(10)
+        log.info("[임베딩] 신규 공고 {}건 임베딩 시작 ({}배치)", embeddable.size, batches.size)
+        for ((index, batch) in batches.withIndex()) {
             val texts = batch.map { buildEmbeddingText(it) }
             try {
                 val embeddings = embeddingService.embedTexts(texts)
@@ -252,10 +254,11 @@ class JobIngestionService(
                         embeddingModel = "gemini-embedding-001",
                     )
                 }
+                log.info("[임베딩] 배치 {}/{} 완료 ({}건)", index + 1, batches.size, batch.size)
             } catch (e: Exception) {
-                log.warn("임베딩 생성 실패 ({}건), 나중에 backfill 가능: {}", batch.size, e.message)
+                log.warn("[임베딩] 배치 {}/{} 실패 ({}건), 나중에 backfill 가능: {}", index + 1, batches.size, batch.size, e.message)
                 if (isConnectionFailure(e)) {
-                    log.error("DB 커넥션 실패 감지, 나머지 배치 건너뜀 (backfill로 복구 가능)")
+                    log.error("[임베딩] DB 커넥션 실패 감지, 나머지 배치 건너뜀 (backfill로 복구 가능)")
                     break
                 }
             }
