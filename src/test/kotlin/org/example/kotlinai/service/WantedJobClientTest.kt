@@ -23,6 +23,7 @@ class WantedJobClientTest {
         maxPagesPerCategory: Int = 5,
         pageDelayMs: Long = 0,
         tagTypeIds: String = "518",
+        yearsStr: String = "0,1",
     ): Pair<WantedJobClient, MockRestServiceServer> {
         val restClientBuilder = RestClient.builder().baseUrl(baseUrl)
         val server = MockRestServiceServer.bindTo(restClientBuilder).build()
@@ -32,7 +33,7 @@ class WantedJobClientTest {
             timeoutSeconds = 30,
             country = "kr",
             jobSort = "job.latest_order",
-            yearsStr = "0,1",
+            yearsStr = yearsStr,
             locations = "all",
             limit = 20,
             maxPagesPerCategory = maxPagesPerCategory,
@@ -90,6 +91,18 @@ class WantedJobClientTest {
         assertEquals("테스트회사", dto.company)
         assertEquals("https://www.wanted.co.kr/wd/12345", dto.url)
         assertEquals("IT/웹 / 서울 강남구", dto.description)
+
+        server.verify()
+    }
+
+    @Test
+    fun `fetchJobs sends years as min and max when more than two values are configured`() {
+        val (client, server) = createClientWithServer(yearsStr = "0, 1, 2")
+
+        server.expect(requestTo(org.hamcrest.Matchers.containsString("years=0&years=2")))
+            .andRespond(withSuccess(buildResponse(listOf(sampleJob())), MediaType.APPLICATION_JSON))
+
+        client.fetchJobs()
 
         server.verify()
     }
