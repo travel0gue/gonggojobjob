@@ -10,12 +10,10 @@ import org.example.kotlinai.dto.response.ExternalJobDto
 import org.example.kotlinai.global.exception.AiServiceException
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
 
 @Service
-@Profile("local")
 class WantedJobClient(
     @Value("\${wanted.api.url}") private val apiUrl: String,
     @Value("\${wanted.api.timeout-seconds:30}") private val timeoutSeconds: Long,
@@ -89,8 +87,16 @@ class WantedJobClient(
         return categoryJobs
     }
 
+    // 원티드 API는 years를 최소·최대 두 값까지만 받는다(3개 이상이면 422)
+    private fun yearRange(): List<String> {
+        val years = yearsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (years.size <= 2) return years
+        val numbers = years.map { it.toInt() }
+        return listOf(numbers.min().toString(), numbers.max().toString())
+    }
+
     private fun fetchPage(offset: Int, tagTypeId: String): String {
-        val years = yearsStr.split(",").map { it.trim() }
+        val years = yearRange()
 
         return restClient.get()
             .uri { uriBuilder ->
